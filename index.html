@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>КОСМО-СКАНЕР: СИНГУЛЯРНОСТЬ — Игра про астрофизика</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-void: #04050d;
+            --neon-cyan: #00f3ff;
+            --neon-magenta: #ff007f;
+            --neon-gold: #ffbe0b;
+            --neon-purple: #8338ec;
+            --neon-green: #06d6a0;
+            --glass-bg: rgba(10, 14, 32, 0.78);
+            --glass-border: rgba(0, 243, 255, 0.35);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: #020308;
+            background-image: 
+                radial-gradient(circle at 20% 20%, rgba(131, 56, 236, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(0, 243, 255, 0.1) 0%, transparent 40%);
+            color: #ffffff;
+            font-family: 'Rajdhani', sans-serif;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Контейнер-рамка для захвата в OBS / TikTok Live Studio */
+        #stream-frame {
+            position: relative;
+            background: var(--bg-void);
+            box-shadow: 0 0 50px rgba(0, 243, 255, 0.18), 0 0 0 2px rgba(0, 243, 255, 0.3);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* Оверлеи интерфейса */
+        .ui-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 16px;
+            z-index: 10;
+        }
+
+        .interactive {
+            pointer-events: auto;
+        }
+
+        /* Верхняя панель стримера */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .hud-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 8px 14px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .hud-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #8da2c0;
+            font-weight: 700;
+        }
+
+        .hud-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 20px;
+            font-weight: 900;
+            color: var(--neon-cyan);
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+        }
+
+        .hud-value.gold {
+            color: var(--neon-gold);
+            text-shadow: 0 0 10px rgba(255, 190, 11, 0.5);
+        }
+
+        .rank-badge {
+            display: inline-block;
+            margin-top: 2px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #fff;
+            background: linear-gradient(90deg, var(--neon-purple), var(--neon-magenta));
+            padding: 2px 8px;
+            border-radius: 6px;
+            letter-spacing: 0.5px;
+        }
+
+        /* Полоски щита и энергии */
+        .bars-container {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 140px;
+        }
+
+        .bar-wrap {
+            width: 100%;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            overflow: hidden;
+            position: relative;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 100%;
+            transition: width 0.15s ease-out;
+        }
+
+        #shield-bar {
+            background: linear-gradient(90deg, #0077b6, var(--neon-cyan));
+            box-shadow: 0 0 8px var(--neon-cyan);
+        }
+
+        #dash-bar {
+            background: linear-gradient(90deg, var(--neon-purple), var(--neon-magenta));
+            box-shadow: 0 0 8px var(--neon-magenta);
+        }
+
+        /* Быстрые кнопки управления в углу */
+        .quick-controls {
+            display: flex;
+            gap: 6px;
+            margin-top: 6px;
+            justify-content: flex-end;
+        }
+
+        .icon-btn {
+            background: rgba(15, 22, 48, 0.85);
+            border: 1px solid rgba(0, 243, 255, 0.4);
+            color: #fff;
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .icon-btn:hover {
+            background: rgba(0, 243, 255, 0.2);
+            border-color: var(--neon-cyan);
+            transform: translateY(-1px);
+        }
+
+        /* Баннер космических событий (Сверхновая, Метеоритный дождь) */
+        #event-banner {
+            position: absolute;
+            top: 95px;
+            left: 50%;
+            transform: translateX(-50%) scale(0.9);
+            background: linear-gradient(90deg, rgba(255, 0, 127, 0.9), rgba(131, 56, 236, 0.9));
+            border: 2px solid #fff;
+            padding: 8px 20px;
+            border-radius: 30px;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 14px;
+            letter-spacing: 1px;
+            text-align: center;
+            box-shadow: 0 0 25px rgba(255, 0, 127, 0.8);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            white-space: nowrap;
+            z-index: 15;
+        }
+
+        #event-banner.active {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+
+        /* Нижняя панель апгрейдов (Клавиши 1, 2, 3) */
+        .bottom-hud {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .combo-pill {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 16px;
+            color: var(--neon-gold);
+            background: rgba(255, 190, 11, 0.15);
+            border: 1px solid var(--neon-gold);
+            padding: 4px 14px;
+            border-radius: 20px;
+            text-shadow: 0 0 10px rgba(255, 190, 11, 0.6);
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.2s;
+        }
+
+        .combo-pill.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .upgrades-dock {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            width: 100%;
+            max-width: 440px;
+        }
+
+        .upgrade-btn {
+            background: var(--glass-bg);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 8px 6px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            position: relative;
+        }
+
+        .upgrade-btn.affordable {
+            border-color: var(--neon-green);
+            box-shadow: 0 0 15px rgba(6, 214, 160, 0.35);
+            animation: pulseGreen 1.8s infinite;
+        }
+
+        .upgrade-btn:hover.affordable {
+            transform: translateY(-3px);
+            background: rgba(6, 214, 160, 0.2);
+        }
+
+        .upgrade-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .key-badge {
+            position: absolute;
+            top: -8px;
+            left: 8px;
+            background: var(--neon-cyan);
+            color: #000;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 11px;
+            padding: 1px 6px;
+            border-radius: 4px;
+        }
+
+        .upg-title {
+            font-size: 12px;
+            font-weight: 700;
+            margin-top: 2px;
+            line-height: 1.1;
+        }
+
+        .upg-cost {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            color: var(--neon-gold);
+            margin-top: 3px;
+            font-weight: 700;
+        }
+
+        @keyframes pulseGreen {
+            0%, 100% { box-shadow: 0 0 8px rgba(6, 214, 160, 0.25); }
+            50% { box-shadow: 0 0 18px rgba(6, 214, 160, 0.65); }
+        }
+
+        /* Модальные экраны: Меню, Пауза, Конец игры */
+        .modal-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(4, 6, 16, 0.86);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            z-index: 30;
+            transition: opacity 0.3s;
+        }
+
+        .modal-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .game-logo {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: clamp(24px, 5vw, 38px);
+            line-height: 1.1;
+            background: linear-gradient(135deg, #fff 0%, var(--neon-cyan) 50%, var(--neon-magenta) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 18px rgba(0, 243, 255, 0.45));
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: #a5b8d8;
+            font-size: 15px;
+            max-width: 380px;
+            margin-bottom: 18px;
+            line-height: 1.35;
+        }
+
+        .aspect-switcher {
+            display: flex;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 4px;
+            border-radius: 12px;
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            margin-bottom: 18px;
+            gap: 4px;
+        }
+
+        .aspect-btn {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: #a5b8d8;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .aspect-btn.active {
+            background: var(--neon-cyan);
+            color: #04050d;
+            box-shadow: 0 0 12px rgba(0, 243, 255, 0.6);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            width: 100%;
+            max-width: 380px;
+            margin-bottom: 22px;
+            text-align: left;
+        }
+
+        .ctrl-item {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 8px 10px;
+            font-size: 13px;
+        }
+
+        .ctrl-key {
+            display: inline-block;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--neon-cyan);
+            background: rgba(0, 243, 255, 0.15);
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-bottom: 2px;
+        }
+
+        .primary-btn {
+            background: linear-gradient(90deg, var(--neon-cyan), #0096c7);
+            color: #02040a;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 17px;
+            padding: 14px 34px;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.55);
+            transition: all 0.2s;
+            letter-spacing: 1px;
+        }
+
+        .primary-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 35px rgba(0, 243, 255, 0.85);
+        }
+
+        .stats-summary {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            border-radius: 14px;
+            padding: 14px 20px;
+            margin: 14px 0 20px;
+            width: 100%;
+            max-width: 340px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .stat-row:last-child {
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="stream-frame">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Игровой HUD -->
+    <div id="game-hud" class="ui-layer" style="display: none;">
+        <div class="top-bar">
+            <!-- Счет и звание астрофизика -->
+            <div class="hud-card">
+                <div class="hud-label">Терабайты науки</div>
+                <div class="hud-value" id="hud-score">0 ТБ</div>
+                <div class="rank-badge" id="hud-rank">Лаборант-стажер</div>
+                <div style="font-size: 11px; color: #8da2c0; margin-top: 4px;">
+                    Рекорд: <span id="hud-highscore" style="color: var(--neon-gold); font-weight: 700;">0 ТБ</span>
+                </div>
+            </div>
+
+            <!-- Щиты, энергия и кнопки стримера -->
+            <div style="display: flex; flex-direction: column; align-items: flex-end;">
+                <div class="hud-card bars-container">
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 700;">
+                            <span style="color: var(--neon-cyan);">ДЕФЛЕКТОР</span>
+                            <span id="shield-text">100%</span>
+                        </div>
+                        <div class="bar-wrap"><div class="bar-fill" id="shield-bar"></div></div>
+                    </div>
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 700;">
+                            <span style="color: var(--neon-magenta);">ВАРП-РЫВОК</span>
+                            <span id="dash-text">ГОТОВ</span>
+                        </div>
+                        <div class="bar-wrap"><div class="bar-fill" id="dash-bar"></div></div>
+                    </div>
+                </div>
+
+                <div class="quick-controls interactive">
+                    <button class="icon-btn" id="btn-aspect-hud" title="Переключить 9:16 / 16:9">📱 9:16</button>
+                    <button class="icon-btn" id="btn-sound" title="Звук и музыка">🔊</button>
+                    <button class="icon-btn" id="btn-pause" title="Пауза (ESC)">⏸</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Предупреждение о космических катаклизмах -->
+        <div id="event-banner">⚠️ ВСПЫШКА СВЕРХНОВОЙ!</div>
+
+        <!-- Нижняя панель комбо и апгрейдов -->
+        <div class="bottom-hud">
+            <div id="combo-indicator" class="combo-pill">ГРАВИ-МАНЕВР x2!</div>
+            
+            <div class="upgrades-dock interactive">
+                <button class="upgrade-btn" id="upg-1" onclick="buyUpgrade('scanner')">
+                    <span class="key-badge">1</span>
+                    <span class="upg-title">📡 Квантовый луч<br><small id="lvl-scanner" style="color:#8da2c0;">Ур. 1</small></span>
+                    <span class="upg-cost" id="cost-scanner">150 ТБ</span>
+                </button>
+                <button class="upgrade-btn" id="upg-2" onclick="buyUpgrade('shield')">
+                    <span class="key-badge">2</span>
+                    <span class="upg-title">🛡️ Грави-щит +Рем<br><small id="lvl-shield" style="color:#8da2c0;">Ур. 1</small></span>
+                    <span class="upg-cost" id="cost-shield">120 ТБ</span>
+                </button>
+                <button class="upgrade-btn" id="upg-3" onclick="buyUpgrade('drones')">
+                    <span class="key-badge">3</span>
+                    <span class="upg-title">🛰️ Авто-зонд<br><small id="lvl-drones" style="color:#8da2c0;">0 шт.</small></span>
+                    <span class="upg-cost" id="cost-drones">200 ТБ</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Стартовый экран -->
+    <div id="start-screen" class="modal-screen">
+        <div style="font-size: 40px; margin-bottom: 6px;">🔭🌌</div>
+        <h1 class="game-logo">КОСМО-СКАНЕР:<br>СИНГУЛЯРНОСТЬ</h1>
+        <p class="subtitle">Стань легендарным астрофизиком в прямом эфире! Сканируй черные дыры, делай грави-маневры и спасайся от сверхновых.</p>
+
+        <div class="aspect-switcher interactive">
+            <button class="aspect-btn active" id="mode-9-16" onclick="setAspectMode('9:16')">📱 9:16 (TikTok Live)</button>
+            <button class="aspect-btn" id="mode-16-9" onclick="setAspectMode('16:9')">🖥️ 16:9 (ПК Широкий)</button>
+        </div>
+
+        <div class="controls-grid">
+            <div class="ctrl-item">
+                <div class="ctrl-key">WASD / Стрелки</div>
+                <div>Полет с инерцией в невесомости</div>
+            </div>
+            <div class="ctrl-item">
+                <div class="ctrl-key">ЛКМ (Мышь)</div>
+                <div>Луч спектрометра / Запуск зонда</div>
+            </div>
+            <div class="ctrl-item">
+                <div class="ctrl-key">ПРОБЕЛ</div>
+                <div>Варп-рывок (неуязвимость)</div>
+            </div>
+            <div class="ctrl-item">
+                <div class="ctrl-key">Клавиши 1, 2, 3</div>
+                <div>Прокачка науки прямо в полете</div>
+            </div>
+        </div>
+
+        <button class="primary-btn interactive" onclick="startGame()">🚀 ЗАПУСТИТЬ ЭКСПЕДИЦИЮ</button>
+    </div>
+
+    <!-- Экран паузы -->
+    <div id="pause-screen" class="modal-screen hidden">
+        <h2 class="game-logo" style="font-size: 32px;">ПАУЗА ЭФИРА</h2>
+        <p class="subtitle">Стрим на паузе. Можешь пообщаться с чатом или сменить формат экрана.</p>
+        <div class="aspect-switcher interactive">
+            <button class="aspect-btn active" id="pause-mode-9-16" onclick="setAspectMode('9:16')">📱 9:16 (TikTok)</button>
+            <button class="aspect-btn" id="pause-mode-16-9" onclick="setAspectMode('16:9')">🖥️ 16:9 (ПК)</button>
+        </div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
+            <button class="primary-btn interactive" onclick="togglePause()">▶ ПРОДОЛЖИТЬ</button>
+            <button class="icon-btn interactive" style="padding: 14px 20px; font-size: 14px;" onclick="startGame()">🔄 ЗАНОВО (R)</button>
+        </div>
+    </div>
+
+    <!-- Экран поражения -->
+    <div id="gameover-screen" class="modal-screen hidden">
+        <div style="font-size: 38px; margin-bottom: 4px;">💥🕳️</div>
+        <h2 class="game-logo" style="font-size: 30px;">СИГНАЛ ПОТЕРЯН</h2>
+        <p class="subtitle" id="death-reason">Скафандр затянула гравитация черной дыры!</p>
+
+        <div class="stats-summary">
+            <div class="stat-row">
+                <span style="color: #8da2c0;">Собрано данных:</span>
+                <span style="font-family: 'Orbitron'; font-weight: 900; color: var(--neon-cyan);" id="final-score">0 ТБ</span>
+            </div>
+            <div class="stat-row">
+                <span style="color: #8da2c0;">Достигнутый ранг:</span>
+                <span style="font-weight: 700; color: var(--neon-magenta);" id="final-rank">Лаборант</span>
+            </div>
+            <div class="stat-row">
+                <span style="color: #8da2c0;">Изучено аномалий:</span>
+                <span style="font-family: 'Orbitron'; font-weight: 700; color: #fff;" id="final-scanned">0</span>
+            </div>
+            <div class="stat-row">
+                <span style="color: #8da2c0;">Личный рекорд:</span>
+                <span style="font-family: 'Orbitron'; font-weight: 900; color: var(--neon-gold);" id="final-highscore">0 ТБ</span>
+            </div>
+        </div>
+
+        <button class="primary-btn interactive" onclick="startGame()">🔄 НОВЫЙ ЗАБЕГ (R)</button>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. ПРОЦЕДУРНЫЙ СИНТЕЗАТОР ЗВУКА (WEB AUDIO API)
+ * Генерирует звуки лазера, открытий, черной дыры, тревоги и космический эмбиент
+ * ============================================================================
+ */
+class SpaceAudio {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.bgGain = null;
+        this.scanOsc = null;
+        this.scanGain = null;
+        this.isBgPlaying = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggle() {
+        this.enabled = !this.enabled;
+        if (this.bgGain) {
+            this.bgGain.gain.setTargetAtTime(this.enabled ? 0.08 : 0, this.ctx.currentTime, 0.1);
+        }
+        if (!this.enabled && this.scanGain) {
+            this.scanGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+        }
+        return this.enabled;
+    }
+
+    startAmbient() {
+        if (!this.enabled) return;
+        this.init();
+        if (this.isBgPlaying) return;
+        this.isBgPlaying = true;
+
+        // Глубокий космический синт-пэд (два расстроенных осциллятора + фильтр)
+        this.bgGain = this.ctx.createGain();
+        this.bgGain.gain.value = 0.08;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 280;
+
+        const osc1 = this.ctx.createOscillator();
+        osc1.type = 'sawtooth';
+        osc1.frequency.value = 55; // Нота A1
+
+        const osc2 = this.ctx.createOscillator();
+        osc2.type = 'triangle';
+        osc2.frequency.value = 82.41; // Нота E2 (квинта)
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(this.bgGain);
+        this.bgGain.connect(this.ctx.destination);
+
+        osc1.start();
+        osc2.start();
+
+        // Непрерывный звук луча сканера (управляется громкостью)
+        this.scanOsc = this.ctx.createOscillator();
+        this.scanOsc.type = 'sine';
+        this.scanOsc.frequency.value = 320;
+        this.scanGain = this.ctx.createGain();
+        this.scanGain.gain.value = 0;
+        this.scanOsc.connect(this.scanGain);
+        this.scanGain.connect(this.ctx.destination);
+        this.scanOsc.start();
+    }
+
+    setScanSound(active, progress = 0) {
+        if (!this.ctx || !this.scanGain) return;
+        if (active && this.enabled) {
+            this.scanOsc.frequency.setTargetAtTime(280 + progress * 450, this.ctx.currentTime, 0.05);
+            this.scanGain.gain.setTargetAtTime(0.06, this.ctx.currentTime, 0.05);
+        } else {
+            this.scanGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+        }
+    }
+
+    playDiscovery(combo = 1) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const freqs = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        const pitchBoost = Math.min(combo * 25, 250);
+
+        freqs.forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f + pitchBoost, now + i * 0.05);
+            gain.gain.setValueAtTime(0.12, now + i * 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.35);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + i * 0.05);
+            osc.stop(now + i * 0.05 + 0.36);
+        });
+    }
+
+    playDash() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(600, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.25);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+    }
+
+    playSlingshot() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.3);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.31);
+    }
+
+    playDamage() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.linearRampToValueAtTime(45, now + 0.3);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.31);
+    }
+
+    playAlarm() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [0, 0.22].forEach(offset => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(440, now + offset);
+            osc.frequency.linearRampToValueAtTime(620, now + offset + 0.15);
+            gain.gain.setValueAtTime(0.07, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.19);
+        });
+    }
+}
+
+const audio = new SpaceAudio();
+
+/**
+ * ============================================================================
+ * 2. НАСТРОЙКА ЭКРАНА ДЛЯ TIKTOK (9:16) И ПК (16:9)
+ * ============================================================================
+ */
+const streamFrame = document.getElementById('stream-frame');
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let aspectMode = '9:16'; // По умолчанию вертикальный режим для стриминга в TikTok
+let width = 450;
+let height = 800;
+
+function updateFrameSize() {
+    const winW = window.innerWidth - 20;
+    const winH = window.innerHeight - 20;
+
+    if (aspectMode === '9:16') {
+        const targetRatio = 9 / 16;
+        let h = winH;
+        let w = h * targetRatio;
+        if (w > winW) {
+            w = winW;
+            h = w / targetRatio;
+        }
+        streamFrame.style.width = `${Math.floor(w)}px`;
+        streamFrame.style.height = `${Math.floor(h)}px`;
+        canvas.width = Math.floor(w);
+        canvas.height = Math.floor(h);
+    } else {
+        const targetRatio = 16 / 9;
+        let w = winW;
+        let h = w / targetRatio;
+        if (h > winH) {
+            h = winH;
+            w = h * targetRatio;
+        }
+        streamFrame.style.width = `${Math.floor(w)}px`;
+        streamFrame.style.height = `${Math.floor(h)}px`;
+        canvas.width = Math.floor(w);
+        canvas.height = Math.floor(h);
+    }
+
+    width = canvas.width;
+    height = canvas.height;
+}
+
+function setAspectMode(mode) {
+    aspectMode = mode;
+    updateFrameSize();
+
+    // Обновляем активные кнопки в UI
+    document.getElementById('mode-9-16').classList.toggle('active', mode === '9:16');
+    document.getElementById('mode-16-9').classList.toggle('active', mode === '16:9');
+    document.getElementById('pause-mode-9-16').classList.toggle('active', mode === '9:16');
+    document.getElementById('pause-mode-16-9').classList.toggle('active', mode === '16:9');
+    document.getElementById('btn-aspect-hud').innerText = mode === '9:16' ? '📱 9:16' : '🖥️ 16:9';
+}
+
+window.addEventListener('resize', updateFrameSize);
+updateFrameSize();
+
+/**
+ * ============================================================================
+ * 3. ИГРОВЫЕ КОНСТАНТЫ, РАНГИ АСТРОФИЗИКА И СОСТОЯНИЕ
+ * ============================================================================
+ */
+const RANKS = [
+    { score: 0, title: 'Лаборант-стажер' },
+    { score: 300, title: 'Младший астроном' },
+    { score: 800, title: 'Охотник за экзопланетами' },
+    { score: 1600, title: 'Исследователь пульсаров' },
+    { score: 3000, title: 'Доктор астрофизики' },
+    { score: 5000, title: 'Покоритель черных дыр' },
+    { score: 8500, title: 'Нобелевский лауреат' },
+    { score: 15000, title: 'Повелитель Сингулярности' }
+];
+
+const ANOMALY_TYPES = [
+    { name: 'Экзопланета Кеплер', color: '#00f3ff', accent: '#0077b6', radius: 26, points: 120, scanTime: 1.4, gravity: 95 },
+    { name: 'Пульсар-маяк', color: '#ff007f', accent: '#8338ec', radius: 20, points: 180, scanTime: 1.6, gravity: 110, isPulsar: true },
+    { name: 'Квантовая туманность', color: '#06d6a0', accent: '#118ab2', radius: 32, points: 150, scanTime: 1.5, gravity: 40 },
+    { name: 'Микро-сингулярность', color: '#ffbe0b', accent: '#ff007f', radius: 24, points: 320, scanTime: 2.1, gravity: 230, isBlackHole: true }
+];
+
+let gameState = 'MENU'; // MENU, PLAYING, PAUSED, GAMEOVER
+let score = 0;
+let spendableData = 0; // Валюта для апгрейдов (равна текущим очкам, но тратится на улучшения)
+let highScore = parseInt(localStorage.getItem('cosmos_streamer_highscore') || '0', 10);
+let scannedCount = 0;
+let combo = 1;
+let comboTimer = 0;
+let screenShake = 0;
+let hitstopTimer = 0;
+let globalTime = 0;
+let deathReasonText = 'Скафандр разрушен космической радиацией!';
+
+// Космические события (волны для драйва на стриме)
+let activeEvent = null;
+let eventTimer = 14; // Первое событие через 14 сек
+
+// Апгрейды игрока
+let upgrades = {
+    scanner: { level: 1, cost: 150 },
+    shield: { level: 1, cost: 120 },
+    drones: { level: 0, cost: 200 }
+};
+
+// Объект игрока (Астрофизик в реактивном скафандре)
+const player = {
+    x: 225,
+    y: 400,
+    vx: 0,
+    vy: 0,
+    radius: 14,
+    angle: 0,
+    shield: 100,
+    maxShield: 100,
+    dashCooldown: 0,
+    maxDashCooldown: 2.2,
+    dashActiveTimer: 0,
+    invulnTimer: 0,
+    slingshotCooldown: 0,
+    trail: []
+};
+
+// Игровые сущности
+let stars = [];
+let anomalies = [];
+let hazards = []; // Астероиды и солнечные вспышки
+let particles = [];
+let floatingTexts = [];
+let autoDrones = [];
+
+// Ввод с клавиатуры и мыши
+const keys = {};
+const mouse = { x: 0, y: 0, down: false };
+
+window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'Space' && gameState === 'PLAYING') {
+        e.preventDefault();
+        triggerDash();
+    }
+    if (e.code === 'Escape' && (gameState === 'PLAYING' || gameState === 'PAUSED')) {
+        togglePause();
+    }
+    if (e.code === 'KeyR' && (gameState === 'GAMEOVER' || gameState === 'PAUSED')) {
+        startGame();
+    }
+    if (gameState === 'PLAYING') {
+        if (e.code === 'Digit1') buyUpgrade('scanner');
+        if (e.code === 'Digit2') buyUpgrade('shield');
+        if (e.code === 'Digit3') buyUpgrade('drones');
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+});
+
+canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - rect.left) * (canvas.width / rect.width);
+    mouse.y = (e.clientY - rect.top) * (canvas.height / rect.height);
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0) {
+        mouse.down = true;
+        audio.init();
+    }
+});
+
+window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) {
+        mouse.down = false;
+        audio.setScanSound(false);
+    }
+});
+
+// Кнопки управления в HUD
+document.getElementById('btn-aspect-hud').addEventListener('click', () => {
+    setAspectMode(aspectMode === '9:16' ? '16:9' : '9:16');
+});
+
+document.getElementById('btn-sound').addEventListener('click', (e) => {
+    const on = audio.toggle();
+    e.target.innerText = on ? '🔊' : '🔇';
+});
+
+document.getElementById('btn-pause').addEventListener('click', togglePause);
+
+/**
+ * ============================================================================
+ * 4. ИГРОВЫЕ МЕХАНИКИ: СТАРТ, АПГРЕЙДЫ, РЫВОК, СПАВН
+ * ============================================================================
+ */
+function initStars() {
+    stars = [];
+    for (let i = 0; i < 95; i++) {
+        stars.push({
+            x: Math.random() * 1400,
+            y: Math.random() * 1000,
+            size: Math.random() * 2.2 + 0.5,
+            speed: Math.random() * 0.4 + 0.1,
+            alpha: Math.random() * 0.8 + 0.2,
+            color: Math.random() > 0.8 ? '#00f3ff' : (Math.random() > 0.85 ? '#ff007f' : '#ffffff')
+        });
+    }
+}
+
+function startGame() {
+    audio.init();
+    audio.startAmbient();
+
+    gameState = 'PLAYING';
+    score = 0;
+    spendableData = 0;
+    scannedCount = 0;
+    combo = 1;
+    comboTimer = 0;
+    screenShake = 0;
+    hitstopTimer = 0;
+    activeEvent = null;
+    eventTimer = 14;
+
+    upgrades = {
+        scanner: { level: 1, cost: 150 },
+        shield: { level: 1, cost: 120 },
+        drones: { level: 0, cost: 200 }
+    };
+
+    player.x = width / 2;
+    player.y = height / 2;
+    player.vx = 0;
+    player.vy = 0;
+    player.maxShield = 100;
+    player.shield = 100;
+    player.dashCooldown = 0;
+    player.dashActiveTimer = 0;
+    player.invulnTimer = 1.5;
+    player.trail = [];
+
+    anomalies = [];
+    hazards = [];
+    particles = [];
+    floatingTexts = [];
+    autoDrones = [];
+
+    // Спавним первые 3 космических объекта для изучения
+    for (let i = 0; i < 3; i++) spawnAnomaly();
+    for (let i = 0; i < 4; i++) spawnHazard();
+
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('pause-screen').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+    document.getElementById('game-hud').style.display = 'flex';
+    document.getElementById('event-banner').classList.remove('active');
+
+    updateHUD();
+}
+
+function togglePause() {
+    if (gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        audio.setScanSound(false);
+        document.getElementById('pause-screen').classList.remove('hidden');
+    } else if (gameState === 'PAUSED') {
+        gameState = 'PLAYING';
+        document.getElementById('pause-screen').classList.add('hidden');
+    }
+}
+
+function triggerDash() {
+    if (player.dashCooldown > 0) return;
+
+    // Направление рывка: по клавишам движения или в сторону курсора
+    let dx = 0, dy = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+    if (dx === 0 && dy === 0) {
+        dx = Math.cos(player.angle);
+        dy = Math.sin(player.angle);
+    } else {
+        const len = Math.hypot(dx, dy);
+        dx /= len;
+        dy /= len;
+    }
+
+    const dashForce = 560;
+    player.vx = dx * dashForce;
+    player.vy = dy * dashForce;
+    player.dashActiveTimer = 0.24;
+    player.invulnTimer = 0.45;
+    player.dashCooldown = player.maxDashCooldown;
+    screenShake = 6;
+
+    audio.playDash();
+    spawnFloatingText(player.x, player.y - 24, 'ВАРП-РЫВОК!', '#ff007f');
+
+    // Кольцо искажения пространства
+    for (let i = 0; i < 22; i++) {
+        const ang = (Math.PI * 2 * i) / 22;
+        particles.push({
+            x: player.x,
+            y: player.y,
+            vx: Math.cos(ang) * 140,
+            vy: Math.sin(ang) * 140,
+            life: 0.4,
+            maxLife: 0.4,
+            size: 3,
+            color: '#ff007f'
+        });
+    }
+}
+
+function buyUpgrade(type) {
+    const upg = upgrades[type];
+    if (!upg || spendableData < upg.cost) return;
+
+    spendableData -= upg.cost;
+    upg.level += 1;
+    upg.cost = Math.floor(upg.cost * 1.45);
+
+    audio.playDiscovery(2);
+
+    if (type === 'scanner') {
+        spawnFloatingText(player.x, player.y - 30, 'ЛУЧ СПЕКТРОМЕТРА УСИЛЕН!', '#00f3ff');
+    } else if (type === 'shield') {
+        player.maxShield += 25;
+        player.shield = player.maxShield;
+        spawnFloatingText(player.x, player.y - 30, 'ЩИТЫ ВОССТАНОВЛЕНЫ +25!', '#06d6a0');
+    } else if (type === 'drones') {
+        autoDrones.push({
+            angle: (autoDrones.length * Math.PI * 2) / 3,
+            dist: 42
+        });
+        spawnFloatingText(player.x, player.y - 30, 'ЗАПУЩЕН АВТО-ЗОНД!', '#ffbe0b');
+    }
+
+    updateHUD();
+}
+
+function spawnAnomaly() {
+    // Выбираем тип аномалии в зависимости от прогресса
+    let pool = [ANOMALY_TYPES[0], ANOMALY_TYPES[2]];
+    if (score >= 250) pool.push(ANOMALY_TYPES[1]);
+    if (score >= 600) pool.push(ANOMALY_TYPES[3]);
+
+    const template = pool[Math.floor(Math.random() * pool.length)];
+    const margin = 65;
+    let x, y, tries = 0;
+
+    do {
+        x = margin + Math.random() * (width - margin * 2);
+        y = 110 + Math.random() * (height - 220);
+        tries++;
+    } while (Math.hypot(x - player.x, y - player.y) < 130 && tries < 15);
+
+    anomalies.push({
+        ...template,
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 18,
+        vy: (Math.random() - 0.5) * 18,
+        scanProgress: 0,
+        pulsePhase: Math.random() * Math.PI * 2,
+        slingshotAwarded: false
+    });
+}
+
+function spawnHazard(forceMeteor = false) {
+    const side = Math.floor(Math.random() * 4);
+    let x, y, vx, vy;
+    const speed = (forceMeteor ? 170 : 95) + Math.min(score * 0.015, 110);
+
+    if (side === 0) { x = Math.random() * width; y = -25; }
+    else if (side === 1) { x = width + 25; y = Math.random() * height; }
+    else if (side === 2) { x = Math.random() * width; y = height + 25; }
+    else { x = -25; y = Math.random() * height; }
+
+    // Направляем примерно в сторону центральной зоны экрана
+    const targetX = width * 0.2 + Math.random() * width * 0.6;
+    const targetY = height * 0.2 + Math.random() * height * 0.6;
+    const ang = Math.atan2(targetY - y, targetX - x);
+
+    vx = Math.cos(ang) * speed;
+    vy = Math.sin(ang) * speed;
+
+    const isSolarFlare = !forceMeteor && Math.random() > 0.72;
+
+    hazards.push({
+        x, y, vx, vy,
+        radius: isSolarFlare ? 16 : (10 + Math.random() * 10),
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 4,
+        isSolarFlare,
+        vertices: Array.from({ length: 7 }, () => 0.75 + Math.random() * 0.45)
+    });
+}
+
+function triggerCosmicEvent() {
+    const events = [
+        { id: 'METEOR_SHOWER', title: '☄️ МЕТЕОРИТНЫЙ ДОЖДЬ! +x2 ДАННЫЕ', duration: 9 },
+        { id: 'SUPERNOVA_SURGE', title: '💥 ВСПЫШКА СВЕРХНОВОЙ! ОСТОРОЖНО!', duration: 8 },
+        { id: 'DATA_PARADE', title: '🌌 ПАРАД АНОМАЛИЙ! СКАНИРУЙ ВСЁ!', duration: 10 }
+    ];
+
+    const chosen = events[Math.floor(Math.random() * events.length)];
+    activeEvent = { ...chosen, timer: chosen.duration };
+
+    const banner = document.getElementById('event-banner');
+    banner.innerText = chosen.title;
+    banner.classList.add('active');
+    audio.playAlarm();
+    screenShake = 8;
+
+    if (chosen.id === 'DATA_PARADE') {
+        spawnAnomaly();
+        spawnAnomaly();
+    } else if (chosen.id === 'METEOR_SHOWER') {
+        for (let i = 0; i < 6; i++) spawnHazard(true);
+    }
+}
+
+function spawnFloatingText(x, y, text, color = '#fff') {
+    floatingTexts.push({
+        x, y,
+        vy: -38,
+        text,
+        color,
+        life: 1.2,
+        maxLife: 1.2
+    });
+}
+
+function createExplosion(x, y, color, count = 18) {
+    for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * 160;
+        particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8,
+            size: 2 + Math.random() * 3.5,
+            color
+        });
+    }
+}
+
+/**
+ * ============================================================================
+ * 5. ГЛАВНЫЙ ЦИКЛ ОБНОВЛЕНИЯ ФИЗИКИ И АСТРОФИЗИКИ
+ * ============================================================================
+ */
+function update(dt) {
+    globalTime += dt;
+
+    // Фоновые звезды движутся всегда (даже в меню)
+    stars.forEach(s => {
+        s.y += s.speed * 25 * dt;
+        if (s.y > height) {
+            s.y = 0;
+            s.x = Math.random() * width;
+        }
+    });
+
+    if (gameState !== 'PLAYING') return;
+
+    // Эффект Hitstop (драматичное микро-замедление при критическом столкновении)
+    if (hitstopTimer > 0) {
+        hitstopTimer -= dt;
+        return;
+    }
+
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
+    if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+    if (player.dashActiveTimer > 0) player.dashActiveTimer = Math.max(0, player.dashActiveTimer - dt);
+    if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+    if (player.slingshotCooldown > 0) player.slingshotCooldown = Math.max(0, player.slingshotCooldown - dt);
+
+    // Таймер комбо
+    if (combo > 1) {
+        comboTimer -= dt;
+        if (comboTimer <= 0) {
+            combo = 1;
+        }
+    }
+
+    // Управление событиями на стриме
+    if (activeEvent) {
+        activeEvent.timer -= dt;
+        if (activeEvent.id === 'METEOR_SHOWER' && Math.random() < dt * 2.5) {
+            spawnHazard(true);
+        }
+        if (activeEvent.timer <= 0) {
+            activeEvent = null;
+            document.getElementById('event-banner').classList.remove('active');
+            eventTimer = 15 + Math.random() * 6;
+        }
+    } else {
+        eventTimer -= dt;
+        if (eventTimer <= 0) {
+            triggerCosmicEvent();
+        }
+    }
+
+    // Движение астрофизика с инерцией в невесомости
+    const accel = 460;
+    let ax = 0, ay = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) ay -= accel;
+    if (keys['KeyS'] || keys['ArrowDown']) ay += accel;
+    if (keys['KeyA'] || keys['ArrowLeft']) ax -= accel;
+    if (keys['KeyD'] || keys['ArrowRight']) ax += accel;
+
+    player.vx += ax * dt;
+    player.vy += ay * dt;
+
+    // Космическое демпфирование (стабилизаторы скафандра)
+    const damping = player.dashActiveTimer > 0 ? 0.96 : 0.94;
+    player.vx *= Math.pow(damping, dt * 60);
+    player.vy *= Math.pow(damping, dt * 60);
+
+    // Поворот скафандра к курсору мыши
+    player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+    // След реактивного ранца
+    if (Math.hypot(ax, ay) > 0 || player.dashActiveTimer > 0) {
+        particles.push({
+            x: player.x - Math.cos(player.angle) * 12,
+            y: player.y - Math.sin(player.angle) * 12,
+            vx: -player.vx * 0.25 + (Math.random() - 0.5) * 40,
+            vy: -player.vy * 0.25 + (Math.random() - 0.5) * 40,
+            life: 0.25,
+            maxLife: 0.25,
+            size: player.dashActiveTimer > 0 ? 4.5 : 2.5,
+            color: player.dashActiveTimer > 0 ? '#ff007f' : '#00f3ff'
+        });
+    }
+
+    // Взаимодействие с аномалиями: Гравитация, Грави-маневр (Slingshot) и Сканирование
+    const scanRange = 175 + (upgrades.scanner.level - 1) * 32;
+    const scanSpeedMult = 1 + (upgrades.scanner.level - 1) * 0.28;
+    let isScanningAnything = false;
+    let maxScanProgress = 0;
+
+    for (let i = anomalies.length - 1; i >= 0; i--) {
+        const a = anomalies[i];
+        a.pulsePhase += dt * 3;
+        a.x += a.vx * dt;
+        a.y += a.vy * dt;
+
+        // Мягкое отражение аномалий от краев арены
+        if (a.x < 50 || a.x > width - 50) a.vx *= -1;
+        if (a.y < 105 || a.y > height - 105) a.vy *= -1;
+
+        const dx = a.x - player.x;
+        const dy = a.y - player.y;
+        const dist = Math.hypot(dx, dy);
+
+        // Гравитационное притяжение
+        if (dist < a.radius * 5.5 && dist > 10) {
+            const pull = (a.gravity * 35) / Math.max(dist, 35);
+            player.vx += (dx / dist) * pull * dt;
+            player.vy += (dy / dist) * pull * dt;
+
+            // Механика Гравитационного маневра (пролет рядом на высокой скорости)
+            const speed = Math.hypot(player.vx, player.vy);
+            if (dist < a.radius + 36 && speed > 210 && !a.slingshotAwarded && player.slingshotCooldown <= 0) {
+                a.slingshotAwarded = true;
+                player.slingshotCooldown = 1.5;
+                combo = Math.min(combo + 1, 10);
+                comboTimer = 5.0;
+                const bonus = 50 * combo;
+                score += bonus;
+                spendableData += bonus;
+                audio.playSlingshot();
+                spawnFloatingText(player.x, player.y - 25, `ГРАВИ-МАНЕВР x${combo}! +${bonus} ТБ`, '#ffbe0b');
+            }
+        }
+
+        // Опасность горизонта событий черной дыры!
+        if (a.isBlackHole && dist < a.radius * 0.72 && player.invulnTimer <= 0) {
+            damagePlayer(35, 'Затянут за горизонт событий черной дыры!');
+            player.vx = -(dx / dist) * 320;
+            player.vy = -(dy / dist) * 320;
+        }
+
+        // Сканирование лучом спектрометра (ЛКМ) или авто-дронами
+        let beingScanned = false;
+        if (mouse.down && dist <= scanRange) {
+            // Проверяем угол между лучом (к курсору) и аномалией
+            const angleToAnomaly = Math.atan2(dy, dx);
+            let angleDiff = Math.abs(player.angle - angleToAnomaly);
+            if (angleDiff > Math.PI) angleDiff = Math.PI * 2 - angleDiff;
+
+            const coneAngle = 0.42 + (upgrades.scanner.level - 1) * 0.06;
+            if (angleDiff <= coneAngle) {
+                beingScanned = true;
+                a.scanProgress += (dt * scanSpeedMult) / a.scanTime;
+            }
+        }
+
+        // Вклад авто-дронов, если аномалия рядом
+        if (autoDrones.length > 0 && dist <= scanRange * 0.85) {
+            beingScanned = true;
+            a.scanProgress += (dt * autoDrones.length * 0.35) / a.scanTime;
+        }
+
+        if (beingScanned) {
+            isScanningAnything = true;
+            maxScanProgress = Math.max(maxScanProgress, a.scanProgress);
+            if (Math.random() < 0.35) {
+                particles.push({
+                    x: a.x + (Math.random() - 0.5) * a.radius,
+                    y: a.y + (Math.random() - 0.5) * a.radius,
+                    vx: (player.x - a.x) * 2.2,
+                    vy: (player.y - a.y) * 2.2,
+                    life: 0.35,
+                    maxLife: 0.35,
+                    size: 2.5,
+                    color: a.color
+                });
+            }
+        } else {
+            a.scanProgress = Math.max(0, a.scanProgress - dt * 0.15);
+        }
+
+        // Завершение сканирования объекта -> Научное открытие!
+        if (a.scanProgress >= 1) {
+            const eventMult = activeEvent && activeEvent.id === 'METEOR_SHOWER' ? 2 : 1;
+            const gained = a.points * combo * eventMult;
+            score += gained;
+            spendableData += gained;
+            scannedCount += 1;
+            combo = Math.min(combo + 1, 10);
+            comboTimer = 5.5;
+            screenShake = 7;
+
+            audio.playDiscovery(combo);
+            createExplosion(a.x, a.y, a.color, 26);
+            spawnFloatingText(a.x, a.y, `ОТКРЫТИЕ: +${gained} ТБ!`, '#06d6a0');
+
+            anomalies.splice(i, 1);
+            spawnAnomaly();
+        }
+    }
+
+    audio.setScanSound(isScanningAnything, maxScanProgress);
+
+    // Обновление позиции игрока и удержание в границах сектора
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    if (player.x < player.radius + 8) { player.x = player.radius + 8; player.vx *= -0.6; }
+    if (player.x > width - player.radius - 8) { player.x = width - player.radius - 8; player.vx *= -0.6; }
+    if (player.y < 95) { player.y = 95; player.vy *= -0.6; }
+    if (player.y > height - 95) { player.y = height - 95; player.vy *= -0.6; }
+
+    // Обновление авто-дронов вокруг игрока
+    autoDrones.forEach(d => {
+        d.angle += dt * 2.6;
+    });
+
+    // Обновление опасностей (астероидов и солнечных вспышек)
+    const desiredHazards = 4 + Math.min(Math.floor(score / 450), 6);
+    if (hazards.length < desiredHazards && Math.random() < dt * 1.5) {
+        spawnHazard(false);
+    }
+
+    for (let i = hazards.length - 1; i >= 0; i--) {
+        const h = hazards[i];
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+        h.rot += h.rotSpeed * dt;
+
+        // Удаление улетевших за экран
+        if (h.x < -60 || h.x > width + 60 || h.y < -60 || h.y > height + 60) {
+            hazards.splice(i, 1);
+            continue;
+        }
+
+        // Столкновение с игроком
+        const dist = Math.hypot(h.x - player.x, h.y - player.y);
+        if (dist < h.radius + player.radius) {
+            if (player.invulnTimer <= 0) {
+                damagePlayer(h.isSolarFlare ? 28 : 22, h.isSolarFlare ? 'Сбит корональной солнечной вспышкой!' : 'Столкновение с неизученным астероидом!');
+                createExplosion(h.x, h.y, '#ff007f', 16);
+                hazards.splice(i, 1);
+            } else if (player.dashActiveTimer > 0) {
+                // Разрушение астероида варп-рывком дает бонус!
+                const smashPts = 40 * combo;
+                score += smashPts;
+                spendableData += smashPts;
+                createExplosion(h.x, h.y, '#00f3ff', 14);
+                spawnFloatingText(h.x, h.y, `ВАРП-ТАРАН +${smashPts} ТБ`, '#00f3ff');
+                hazards.splice(i, 1);
+            }
+        }
+    }
+
+    // Обновление частиц
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Обновление всплывающего текста
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    updateHUD();
+}
+
+function damagePlayer(amount, reason) {
+    player.shield = Math.max(0, player.shield - amount);
+    player.invulnTimer = 1.0;
+    combo = 1;
+    screenShake = 14;
+    hitstopTimer = 0.055; // Эффектный хитстоп для зрителей
+    deathReasonText = reason;
+    audio.playDamage();
+
+    if (player.shield <= 0) {
+        endGame();
+    }
+}
+
+function endGame() {
+    gameState = 'GAMEOVER';
+    audio.setScanSound(false);
+    document.getElementById('event-banner').classList.remove('active');
+
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('cosmos_streamer_highscore', highScore.toString());
+    }
+
+    document.getElementById('death-reason').innerText = deathReasonText;
+    document.getElementById('final-score').innerText = `${score} ТБ`;
+    document.getElementById('final-rank').innerText = getCurrentRank();
+    document.getElementById('final-scanned').innerText = scannedCount;
+    document.getElementById('final-highscore').innerText = `${highScore} ТБ`;
+
+    document.getElementById('gameover-screen').classList.remove('hidden');
+}
+
+function getCurrentRank() {
+    let rank = RANKS[0].title;
+    for (const r of RANKS) {
+        if (score >= r.score) rank = r.title;
+    }
+    return rank;
+}
+
+function updateHUD() {
+    document.getElementById('hud-score').innerText = `${score} ТБ`;
+    document.getElementById('hud-rank').innerText = getCurrentRank();
+    document.getElementById('hud-highscore').innerText = `${Math.max(score, highScore)} ТБ`;
+
+    const shieldPct = Math.round((player.shield / player.maxShield) * 100);
+    document.getElementById('shield-bar').style.width = `${shieldPct}%`;
+    document.getElementById('shield-text').innerText = `${shieldPct}%`;
+
+    const dashReadyPct = Math.round((1 - player.dashCooldown / player.maxDashCooldown) * 100);
+    document.getElementById('dash-bar').style.width = `${dashReadyPct}%`;
+    document.getElementById('dash-text').innerText = player.dashCooldown <= 0 ? 'ГОТОВ' : `${player.dashCooldown.toFixed(1)}с`;
+
+    const comboEl = document.getElementById('combo-indicator');
+    if (combo > 1) {
+        comboEl.innerText = `МНОЖИТЕЛЬ ДАННЫХ x${combo}!`;
+        comboEl.classList.add('visible');
+    } else {
+        comboEl.classList.remove('visible');
+    }
+
+    // Обновление кнопок апгрейдов
+    ['scanner', 'shield', 'drones'].forEach((key, idx) => {
+        const upg = upgrades[key];
+        const btn = document.getElementById(`upg-${idx + 1}`);
+        const canAfford = spendableData >= upg.cost;
+        btn.disabled = !canAfford;
+        btn.classList.toggle('affordable', canAfford);
+        document.getElementById(`cost-${key}`).innerText = `${upg.cost} ТБ`;
+        if (key === 'drones') {
+            document.getElementById('lvl-drones').innerText = `${upg.level} шт.`;
+        } else {
+            document.getElementById(`lvl-${key}`).innerText = `Ур. ${upg.level}`;
+        }
+    });
+}
+
+/**
+ * ============================================================================
+ * 6. ОТРИСОВКА (НЕОНОВАЯ РЕТРО-САЙФАЙ ГРАФИКА НА CANVAS)
+ * ============================================================================
+ */
+function draw() {
+    ctx.save();
+
+    // Тряска камеры
+    if (screenShake > 0) {
+        const sx = (Math.random() - 0.5) * screenShake;
+        const sy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(sx, sy);
+    }
+
+    // Космический фон и туманность
+    ctx.fillStyle = '#04050d';
+    ctx.fillRect(0, 0, width, height);
+
+    const nebGrad = ctx.createRadialGradient(width * 0.5, height * 0.45, 20, width * 0.5, height * 0.45, width * 0.85);
+    nebGrad.addColorStop(0, activeEvent ? 'rgba(255, 0, 127, 0.14)' : 'rgba(131, 56, 236, 0.11)');
+    nebGrad.addColorStop(0.6, 'rgba(0, 243, 255, 0.04)');
+    nebGrad.addColorStop(1, 'rgba(4, 5, 13, 0)');
+    ctx.fillStyle = nebGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Сетка координат астрофизика (едва заметная для стиля)
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.04)';
+    ctx.lineWidth = 1;
+    const gridSize = 55;
+    for (let x = 0; x < width; x += gridSize) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+    }
+    for (let y = 0; y < height; y += gridSize) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+    }
+
+    // Звезды
+    stars.forEach(s => {
+        ctx.globalAlpha = s.alpha * (0.7 + 0.3 * Math.sin(globalTime * 3 + s.x));
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x % width, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    if (gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'GAMEOVER') {
+        // 1. Отрисовка космических аномалий (Планеты, Пульсары, Черные дыры)
+        anomalies.forEach(a => {
+            // Гравитационное поле (пунктирная орбита)
+            ctx.save();
+            ctx.strokeStyle = a.color;
+            ctx.globalAlpha = 0.22;
+            ctx.setLineDash([5, 7]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(a.x, a.y, a.radius + 34, globalTime * 0.5, globalTime * 0.5 + Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            if (a.isBlackHole) {
+                // Аккреционный диск черной дыры с эффектом гравитационного линзирования
+                const diskGrad = ctx.createRadialGradient(a.x, a.y, a.radius * 0.6, a.x, a.y, a.radius * 2.1);
+                diskGrad.addColorStop(0, '#000000');
+                diskGrad.addColorStop(0.35, '#ffbe0b');
+                diskGrad.addColorStop(0.65, '#ff007f');
+                diskGrad.addColorStop(1, 'rgba(131, 56, 236, 0)');
+                ctx.fillStyle = diskGrad;
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, a.radius * 2.1, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Сингулярность (черный центр)
+                ctx.fillStyle = '#000';
+                ctx.strokeStyle = '#ffbe0b';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, a.radius * 0.72, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                // Планета или Пульсар
+                const bodyGrad = ctx.createRadialGradient(a.x - a.radius * 0.3, a.y - a.radius * 0.3, 2, a.x, a.y, a.radius);
+                bodyGrad.addColorStop(0, '#ffffff');
+                bodyGrad.addColorStop(0.35, a.color);
+                bodyGrad.addColorStop(1, a.accent);
+
+                ctx.shadowColor = a.color;
+                ctx.shadowBlur = 16;
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, a.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                if (a.isPulsar) {
+                    // Лучи пульсара
+                    ctx.save();
+                    ctx.translate(a.x, a.y);
+                    ctx.rotate(globalTime * 4);
+                    ctx.fillStyle = 'rgba(255, 0, 127, 0.25)';
+                    ctx.fillRect(-a.radius * 2.4, -3, a.radius * 4.8, 6);
+                    ctx.restore();
+                }
+            }
+
+            // Кольцо прогресса сканирования вокруг объекта
+            if (a.scanProgress > 0) {
+                ctx.strokeStyle = '#06d6a0';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, a.radius + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * a.scanProgress);
+                ctx.stroke();
+            }
+
+            // Подпись объекта для зрителей стрима
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.font = '600 11px Rajdhani';
+            ctx.textAlign = 'center';
+            ctx.fillText(a.name, a.x, a.y + a.radius + 20);
+        });
+
+        // 2. Луч квантового спектрометра (при зажатой ЛКМ)
+        if (mouse.down && gameState === 'PLAYING') {
+            const scanRange = 175 + (upgrades.scanner.level - 1) * 32;
+            const coneAngle = 0.42 + (upgrades.scanner.level - 1) * 0.06;
+
+            const beamGrad = ctx.createRadialGradient(player.x, player.y, 10, player.x, player.y, scanRange);
+            beamGrad.addColorStop(0, 'rgba(0, 243, 255, 0.42)');
+            beamGrad.addColorStop(1, 'rgba(0, 243, 255, 0)');
+
+            ctx.fillStyle = beamGrad;
+            ctx.beginPath();
+            ctx.moveTo(player.x, player.y);
+            ctx.arc(player.x, player.y, scanRange, player.angle - coneAngle, player.angle + coneAngle);
+            ctx.closePath();
+            ctx.fill();
+
+            // Центральный лазерный луч к курсору
+            ctx.strokeStyle = 'rgba(0, 243, 255, 0.65)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(player.x, player.y);
+            ctx.lineTo(
+                player.x + Math.cos(player.angle) * Math.min(scanRange, Math.hypot(mouse.x - player.x, mouse.y - player.y)),
+                player.y + Math.sin(player.angle) * Math.min(scanRange, Math.hypot(mouse.x - player.x, mouse.y - player.y))
+            );
+            ctx.stroke();
+        }
+
+        // 3. Отрисовка опасностей (Астероиды и Солнечные вспышки)
+        hazards.forEach(h => {
+            ctx.save();
+            ctx.translate(h.x, h.y);
+            ctx.rotate(h.rot);
+
+            if (h.isSolarFlare) {
+                ctx.shadowColor = '#ff5400';
+                ctx.shadowBlur = 15;
+                ctx.fillStyle = '#ffbe0b';
+                ctx.beginPath();
+                ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ff0054';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = '#2b2d42';
+                ctx.strokeStyle = '#ff007f';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                h.vertices.forEach((v, idx) => {
+                    const ang = (idx / h.vertices.length) * Math.PI * 2;
+                    const r = h.radius * v;
+                    if (idx === 0) ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+                    else ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+                });
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+            ctx.restore();
+        });
+
+        // 4. Авто-дроны
+        autoDrones.forEach(d => {
+            const dx = player.x + Math.cos(d.angle) * d.dist;
+            const dy = player.y + Math.sin(d.angle) * d.dist;
+            ctx.fillStyle = '#ffbe0b';
+            ctx.shadowColor = '#ffbe0b';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(dx, dy, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        });
+
+        // 5. Астрофизик в реактивном скафандре
+        ctx.save();
+        ctx.translate(player.x, player.y);
+
+        // Защитный кокон неуязвимости / рывка
+        if (player.invulnTimer > 0) {
+            ctx.strokeStyle = player.dashActiveTimer > 0 ? '#ff007f' : '#00f3ff';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, player.radius + 7, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        ctx.rotate(player.angle);
+
+        // Реактивный ранец
+        ctx.fillStyle = '#8338ec';
+        ctx.fillRect(-13, -8, 7, 16);
+
+        // Корпус скафандра
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Золотой визор шлема астронавта
+        const visorGrad = ctx.createLinearGradient(0, -8, 12, 8);
+        visorGrad.addColorStop(0, '#00f3ff');
+        visorGrad.addColorStop(1, '#ffbe0b');
+        ctx.fillStyle = visorGrad;
+        ctx.beginPath();
+        ctx.ellipse(4, 0, 8, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Спектрометр / грави-пушка в руке
+        ctx.fillStyle = '#00f3ff';
+        ctx.fillRect(6, 7, 11, 4);
+
+        ctx.restore();
+
+        // 6. Частицы
+        particles.forEach(p => {
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // 7. Всплывающие очки и уведомления
+        floatingTexts.forEach(ft => {
+            ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+            ctx.font = '900 14px Orbitron';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = ft.color;
+            ctx.shadowColor = '#000';
+            ctx.shadowBlur = 6;
+            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.shadowBlur = 0;
+        });
+        ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+}
+
+/**
+ * ============================================================================
+ * 7. ЗАПУСК ИГРОВОГО ЦИКЛА
+ * ============================================================================
+ */
+let lastTime = performance.now();
+
+function gameLoop(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    update(dt);
+    draw();
+
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+    initStars();
+    updateFrameSize();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
